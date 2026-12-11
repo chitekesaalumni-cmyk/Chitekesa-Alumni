@@ -98,6 +98,7 @@ footer{background:#111827;color:#9ca3af;text-align:center;padding:32px 20px;marg
 #adminPortalWrapper{ display:none !important; }
 body.is-admin #adminPortalWrapper{ display:block !important; }
 #adminDashboard{ display:none; }
+body.is-admin #adminDashboard{ display:block !important; }
 body.is-admin-logged #adminDashboard{ display:block !important; }
 </style>
 </head>
@@ -251,11 +252,11 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
       if(fbIsLogin){
         const cred=await auth.signInWithEmailAndPassword(email,pass);
         if(!cred.user.emailVerified && !isSuperAdmin(cred.user.email)){ msg.style.color="orange"; msg.innerText="📧 Email not verified! Link resent to "+cred.user.email+" - check inbox/spam"; try{ await cred.user.sendEmailVerification(); }catch(e){} await auth.signOut(); btn.disabled=false; btn.innerText="Login Now"; return; }
-        if(isSuperAdmin(cred.user.email)){ await db.collection("users").doc(cred.user.uid).set({approved:true,isSuperAdmin:true,blocked:false,emailVerified:true}, {merge:true}); localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); }
+        if(isSuperAdmin(cred.user.email)){ await db.collection("users").doc(cred.user.uid).set({approved:true,isSuperAdmin:true,blocked:false,emailVerified:true}, {merge:true}); localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); document.body.classList.add('is-admin-logged'); }
         else { const docRef=await db.collection("users").doc(cred.user.uid).get(); if(!docRef.exists){ await db.collection("users").doc(cred.user.uid).set({displayName:cred.user.displayName||'',email:email.toLowerCase(),uid:cred.user.uid,approved:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}); msg.style.color="#92400e"; msg.innerText="⏳ Pending approval..."; closeFirebaseAuth(); document.getElementById('pendingBox').style.display='block'; document.getElementById('notLoggedBox').style.display='none'; loadMyProof(); btn.disabled=false; btn.innerText="Login Now"; return; } const data=docRef.data(); if(data.blocked===true){ await auth.signOut(); msg.style.color="red"; msg.innerText="🚫 Your account is blocked by Admin."; btn.disabled=false; btn.innerText="Login Now"; return; } if(data.approved===false){ msg.style.color="#92400e"; msg.innerText="⏳ Pending approval - upload proof again..."; closeFirebaseAuth(); document.getElementById('pendingBox').style.display='block'; document.getElementById('notLoggedBox').style.display='none'; loadMyProof(); btn.disabled=false; btn.innerText="Login Now"; return; } }
         msg.style.color="green"; msg.innerText="✅ Login success!"; setTimeout(()=>{closeFirebaseAuth(); if(pendingRedirect) window.location.href=pendingRedirect; else location.reload()},800);
       }else{
-        const cred=await auth.createUserWithEmailAndPassword(email,pass); await cred.user.updateProfile({displayName:name}); try{ await cred.user.sendEmailVerification(); }catch(e){ console.log(e); } const isSuper=isSuperAdmin(email); await db.collection("users").doc(cred.user.uid).set({displayName:name,fullName:name,email:email.toLowerCase(),uid:cred.user.uid,approved:isSuper?true:false,isSuperAdmin:isSuper,blocked:false,emailVerified:isSuper?true:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}); if(isSuper){ localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); closeFirebaseAuth(); } else { closeFirebaseAuth(); await auth.signOut(); showToast("✅ Verification link sent to "+email, "success", 4000); } btn.disabled=false; btn.innerText=isSuper?"Created":"Create Account";
+        const cred=await auth.createUserWithEmailAndPassword(email,pass); await cred.user.updateProfile({displayName:name}); try{ await cred.user.sendEmailVerification(); }catch(e){ console.log(e); } const isSuper=isSuperAdmin(email); await db.collection("users").doc(cred.user.uid).set({displayName:name,fullName:name,email:email.toLowerCase(),uid:cred.user.uid,approved:isSuper?true:false,isSuperAdmin:isSuper,blocked:false,emailVerified:isSuper?true:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}); if(isSuper){ localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); document.body.classList.add('is-admin-logged'); closeFirebaseAuth(); } else { closeFirebaseAuth(); await auth.signOut(); showToast("✅ Verification link sent to "+email, "success", 4000); } btn.disabled=false; btn.innerText=isSuper?"Created":"Create Account";
       }
     }catch(e){ msg.style.color="red"; msg.innerText="❌ "+e.message; btn.disabled=false; btn.innerText=fbIsLogin?"Login Now":"Create Account"; }
   }
@@ -280,7 +281,7 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
   auth.onAuthStateChanged(async user=>{
     if(user){
       const isSuper=isSuperAdmin(user.email);
-      if(isSuper){ await db.collection("users").doc(user.uid).set({approved:true,isSuperAdmin:true,blocked:false}, {merge:true}); localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); 
+      if(isSuper){ await db.collection("users").doc(user.uid).set({approved:true,isSuperAdmin:true,blocked:false}, {merge:true}); localStorage.setItem('chitekesaAdmin','loggedIn'); localStorage.setItem('chitekesa_admin_edu','yes'); document.body.classList.add('is-admin'); document.body.classList.add('is-admin-logged');
         setTimeout(()=>{ loadPending(); loadDonations(); loadAlumni(); }, 800);
       }
       else { try{ const docRef=await db.collection("users").doc(user.uid).get(); if(!docRef.exists || docRef.data().blocked===true || docRef.data().approved===false){ document.getElementById('pendingBox').style.display='block'; document.getElementById('notLoggedBox').style.display='none'; loadMyProof(); } }catch(e){} }
@@ -347,7 +348,6 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
   }
   function adminLogout(){localStorage.removeItem('chitekesaAdmin');localStorage.removeItem('chitekesa_admin_edu');document.body.classList.remove('is-admin');document.body.classList.remove('is-admin-logged');document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogoutBtn').style.display='none'; location.reload();}
 
-  // ===== FIXED: This was the main bug =====
   function showAdminTab(tabId,event){
     document.querySelectorAll('.admin-tab').forEach(t=>t.classList.remove('active'));
     document.querySelectorAll('.admin-content').forEach(c=>c.classList.remove('active'));
@@ -360,7 +360,7 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
 </script>
 <script>
   (function(){
-    if(localStorage.getItem('chitekesaAdmin')==='loggedIn'){ document.body.classList.add('is-admin'); }
+    if(localStorage.getItem('chitekesaAdmin')==='loggedIn'){ document.body.classList.add('is-admin'); document.body.classList.add('is-admin-logged'); }
   })();
 </script>
 <script>
@@ -386,4 +386,4 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 </body>
-        </html>
+  </html>
