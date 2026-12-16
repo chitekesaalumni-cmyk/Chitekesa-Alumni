@@ -166,6 +166,7 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
         <h3>⏳ Accounts Waiting</h3>
         <button class="btn btn-blue" onclick="loadPending()">🔄 Refresh</button>
         <button class="btn" style="background:#ef4444;color:white;" onclick="deactivateAllUsers()">🚫 Deactivate ALL for 2nd Approval</button>
+        <button class="btn" style="background:#0ea5e9;color:white;" onclick="exportUsersToCSV()">📥 Export ALL Users to Sheet (CSV)</button>
         <table class="admin-table" id="pendingTable"><tr><th>Name</th><th>Email</th><th>Proof</th><th>Date</th><th>Action</th></tr></table>
       </div>
       <div id="donations" class="admin-content"><h3>Donations</h3><button class="btn btn-blue" onclick="loadDonations()">🔄 Refresh</button> <button class="btn btn-blue" onclick="exportCSV('donations')">📥 Export CSV</button><table class="admin-table" id="donationTable"><tr><th>Name</th><th>Donation</th><th>Period</th><th>Phone</th><th>Location</th></tr></table></div>
@@ -356,6 +357,39 @@ body.is-admin-logged #adminDashboard{ display:block !important; }
   async function deactivateAllUsers(){ const ok = await customConfirm({title:'Deactivate ALL Users?', message:'This will deactivate ALL users for 2nd approval. Super Admins are safe. This cannot be undone quickly.', confirmText:'Yes, Deactivate ALL', confirmColor:'#ef4444', icon:'🚨', cancelText:'Keep Them'}); if(!ok) return; try{ const snap=await db.collection("users").get(); let c=0; for(const doc of snap.docs){ const d=doc.data(); if(isSuperAdmin(d.email)) continue; await db.collection("users").doc(doc.id).update({approved:false,blocked:false,hasProof:false,needsSecondApproval:true}); c++; } showToast("✅ Deactivated "+c+" users", "success"); loadPending(); }catch(e){showToast(e.message, "error")} }
   async function rejectUser(id){ const ok = await customConfirm({title:'Block This User?', message:'Block this user? They cannot login again after refresh.', confirmText:'Block User', confirmColor:'#ef4444', icon:'🚫'}); if(!ok) return; try{ await db.collection("users").doc(id).set({approved:false,blocked:true,hasProof:false,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}); showToast("🚫 Blocked!", "error"); loadPending(); }catch(e){showToast("Error: "+e.message, "error")} }
   function exportCSV(type){let table,filename;if(type==='donations'){table=document.getElementById('donationTable');filename='donations.csv'}else{table=document.getElementById('alumniTable');filename='alumni.csv'}let csv=[];for(let row of table.rows){csv.push([...row.cells].map(c=>c.innerText).join(','))}const blob=new Blob([csv.join('\n')],{type:'text/csv'});const url=window.URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click()}
+  async function exportUsersToCSV(){
+    showToast("Exporting... please wait", "info");
+    try{
+      const snap = await db.collection("users").get();
+      let headers = ["uid","fullName","displayName","email","phone","whatsapp","year","gradYear","class","profession","career","interest","message","approved","blocked","alumniRegistered","hasProof","proofFileName","proofMethod","createdAt","alumniRegisteredAt","approvedAt","secondApproval"];
+      let rows = [headers.join(",")];
+      snap.forEach(doc => {
+        let d = doc.data();
+        let get = (v) => {
+          if(v==null) return "";
+          if(v.toDate) return v.toDate().toLocaleString();
+          return String(v).replace(/,/g, " ").replace(/\n/g, " ");
+        };
+        rows.push([
+          doc.id, get(d.fullName), get(d.displayName), get(d.email),
+          get(d.phone), get(d.whatsapp),
+          get(d.year), get(d.gradYear), get(d.class),
+          get(d.profession), get(d.career), get(d.interest), get(d.message),
+          get(d.approved), get(d.blocked), get(d.alumniRegistered), get(d.hasProof),
+          get(d.proofFileName), get(d.proofMethod),
+          get(d.createdAt), get(d.alumniRegisteredAt), get(d.approvedAt), get(d.secondApproval)
+        ].join(","));
+      });
+      let blob = new Blob([rows.join("\n")], {type: "text/csv"});
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "chitekesa-alumni-backup.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("✅ Downloaded " + snap.size + " users!", "success");
+    }catch(e){ showToast("Export failed: " + e.message, "error"); }
+  }
   async function adminLogin(e){
     e.preventDefault();
     showToast("Please login with your Admin Firebase account above", "warning");
@@ -401,4 +435,4 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 </body>
-        </html>
+          </html>
