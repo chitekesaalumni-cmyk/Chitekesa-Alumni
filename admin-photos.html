@@ -12,13 +12,13 @@ h2{color:#003366;margin:8px 0}
 table{width:100%;border-collapse:collapse;min-width:700px;font-size:13px}
 th,td{border-bottom:1px solid #e5e7eb;padding:10px;text-align:left;vertical-align:middle}
 th{background:#123d21;color:#fff}
-td img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #123d21}
+td img{width:80px;height:80px;border-radius:8px;object-fit:cover;border:2px solid #123d21;display:block}
 @media print{
   body{background:#fff;padding:0}
   .no-print{display:none!important}
   .wrap{box-shadow:none;overflow:visible}
   table{min-width:0;font-size:11px}
-  td img{width:52px;height:52px}
+  td img{width:65px;height:65px;border-radius:6px}
 }
 </style></head><body>
 
@@ -58,23 +58,25 @@ auth.onAuthStateChanged(user=>{
 
 async function loadPhotos(){
   msg.innerText='⏳ Loading...'; tbody.innerHTML=''; alumniList=[];
-  const snap=await db.collection("users").get();
-  snap.forEach(doc=>{const d=doc.data(); if(d.photoBase64) alumniList.push(d);});
-  alumniList.sort((a,b)=>(a.fullName||'').localeCompare(b.fullName||''));
-  alumniList.forEach((d,i)=>{
-    const name=d.fullName||d.displayName||'No name';
-    tbody.innerHTML+=`<tr>
-      <td>${i+1}</td>
-      <td><img src="${d.photoBase64}"></td>
-      <td><b>${name}</b></td>
-      <td>${d.email||''}</td>
-      <td>${d.gradYear||d.year||'-'}</td>
-      <td>${d.phone||''}</td>
-      <td>${d.profession||''}</td>
-      <td class="no-print"><a href="${d.photoBase64}" download="${name}.jpg">⬇️ JPG</a></td>
-    </tr>`;
-  });
-  msg.innerText=`✅ ${alumniList.length} photo(s) found`;
+  try{
+    const snap=await db.collection("users").get();
+    snap.forEach(doc=>{const d=doc.data(); if(d.photoBase64) alumniList.push(d);});
+    alumniList.sort((a,b)=>(a.fullName||a.displayName||'').localeCompare(b.fullName||b.displayName||''));
+    alumniList.forEach((d,i)=>{
+      const name=d.fullName||d.displayName||'No name';
+      tbody.innerHTML+=`<tr>
+        <td>${i+1}</td>
+        <td><img src="${d.photoBase64}"></td>
+        <td><b>${name}</b></td>
+        <td>${d.email||''}</td>
+        <td>${d.gradYear||d.year||'-'}</td>
+        <td>${d.phone||''}</td>
+        <td>${d.profession||''}</td>
+        <td class="no-print"><a href="${d.photoBase64}" download="${name}.jpg">⬇️ JPG</a></td>
+      </tr>`;
+    });
+    msg.innerText=`✅ ${alumniList.length} photo(s) found`;
+  }catch(e){msg.innerText='❌ '+e.message;}
 }
 
 function downloadCSV(){
