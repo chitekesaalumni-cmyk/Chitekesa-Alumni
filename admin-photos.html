@@ -4,18 +4,41 @@
 <title>Admin Photos - Chitekesa</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{font-family:Poppins,sans-serif;background:#f5f7fb;margin:0;padding:18px}
-h2{color:#003366}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
-.card{background:#fff;border-radius:14px;padding:12px;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.06)}
-.card img{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #123d21;cursor:pointer}
-.btn{background:#123d21;color:#fff;border:0;padding:11px 18px;border-radius:10px;font-weight:700;cursor:pointer}
-small{color:#6b7280;word-break:break-all}
+*{box-sizing:border-box}body{font-family:Poppins,sans-serif;background:#f5f7fb;margin:0;padding:16px}
+h2{color:#003366;margin:8px 0}
+.btn{background:#123d21;color:#fff;border:0;padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer;margin:4px 4px 12px 0}
+.btn.blue{background:#004080}.btn.orange{background:#FF7A00}
+.wrap{overflow-x:auto;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+table{width:100%;border-collapse:collapse;min-width:700px;font-size:13px}
+th,td{border-bottom:1px solid #e5e7eb;padding:10px;text-align:left;vertical-align:middle}
+th{background:#123d21;color:#fff}
+td img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #123d21}
+@media print{
+  body{background:#fff;padding:0}
+  .no-print{display:none!important}
+  .wrap{box-shadow:none;overflow:visible}
+  table{min-width:0;font-size:11px}
+  td img{width:52px;height:52px}
+}
 </style></head><body>
+
+<div class="no-print">
 <a href="index.html">← Back Home</a>
 <h2>📸 Alumni Photos</h2>
 <p id="msg">Checking login...</p>
 <button class="btn" onclick="loadPhotos()">🔄 Refresh</button>
-<div class="grid" id="grid" style="margin-top:16px"></div>
+<button class="btn orange" onclick="window.print()">📄 Download PDF</button>
+<button class="btn blue" onclick="downloadCSV()">📥 Download Excel (CSV)</button>
+<p style="font-size:12px;color:#666">PDF: tap Download PDF, then choose <b>Save as PDF</b>. Photos will stay aligned with names.</p>
+</div>
+
+<h2 id="printTitle" style="display:none">CHITEKESA CDSS ALUMNI - Registered Photos</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>#</th><th>Photo</th><th>Full Name</th><th>Email</th><th>Class</th><th>Phone</th><th>Profession</th><th class="no-print">Save Photo</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -25,30 +48,43 @@ const firebaseConfig={apiKey:"AIzaSyARXLsQe4i59U2iWZRHpRfIM33j1l7T_eY",authDomai
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(), db=firebase.firestore();
 const SUPER_ADMINS=["chitekesaalumni@gmail.com","salimafrancisjnr@gmail.com"];
+let alumniList=[];
 
 auth.onAuthStateChanged(user=>{
-  if(!user){document.getElementById('msg').innerHTML='❌ Login first on <a href="index.html">Home</a> as Admin, then come back.';return;}
-  if(!SUPER_ADMINS.includes(user.email.toLowerCase())){document.getElementById('msg').innerText='🚫 Admins only: '+user.email;return;}
+  if(!user){msg.innerHTML='❌ Login first on <a href="index.html">Home</a> as Admin.';return;}
+  if(!SUPER_ADMINS.includes(user.email.toLowerCase())){msg.innerText='🚫 Admins only';return;}
   loadPhotos();
 });
 
 async function loadPhotos(){
-  const grid=document.getElementById('grid'), msg=document.getElementById('msg');
-  msg.innerText='⏳ Loading photos from Firestore...'; grid.innerHTML='';
-  try{
-    const snap=await db.collection("users").get();
-    let count=0;
-    snap.forEach(doc=>{
-      const d=doc.data();
-      if(!d.photoBase64) return;
-      count++;
-      grid.innerHTML+=`<div class="card">
-        <img src="${d.photoBase64}" onclick="window.open(this.src)">
-        <div><b>${d.fullName||d.displayName||'No name'}</b></div>
-        <small>${d.email||''}<br>Class of ${d.gradYear||d.year||'-'}<br>${d.phone||''}</small>
-      </div>`;
-    });
-    msg.innerText = count ? `✅ ${count} photo(s) found` : 'No photos yet. A member must register with a photo first.';
-  }catch(e){ msg.innerText='❌ '+e.message; }
+  msg.innerText='⏳ Loading...'; tbody.innerHTML=''; alumniList=[];
+  const snap=await db.collection("users").get();
+  snap.forEach(doc=>{const d=doc.data(); if(d.photoBase64) alumniList.push(d);});
+  alumniList.sort((a,b)=>(a.fullName||'').localeCompare(b.fullName||''));
+  alumniList.forEach((d,i)=>{
+    const name=d.fullName||d.displayName||'No name';
+    tbody.innerHTML+=`<tr>
+      <td>${i+1}</td>
+      <td><img src="${d.photoBase64}"></td>
+      <td><b>${name}</b></td>
+      <td>${d.email||''}</td>
+      <td>${d.gradYear||d.year||'-'}</td>
+      <td>${d.phone||''}</td>
+      <td>${d.profession||''}</td>
+      <td class="no-print"><a href="${d.photoBase64}" download="${name}.jpg">⬇️ JPG</a></td>
+    </tr>`;
+  });
+  msg.innerText=`✅ ${alumniList.length} photo(s) found`;
 }
+
+function downloadCSV(){
+  let rows=[["No","Full Name","Email","Class","Phone","WhatsApp","Profession","Home","Residence"]];
+  alumniList.forEach((d,i)=>rows.push([i+1,d.fullName||d.displayName||'',d.email||'',d.gradYear||d.year||'',d.phone||'',d.whatsapp||'',d.profession||'',d.home||'',d.residence||'']));
+  let csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+  let a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='chitekesa-alumni-photos-list.csv'; a.click();
+}
+window.onbeforeprint=()=>printTitle.style.display='block';
+window.onafterprint=()=>printTitle.style.display='none';
 </script></body></html>
